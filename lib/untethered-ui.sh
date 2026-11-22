@@ -23,10 +23,16 @@ ex_prepare_choices() {
         if ex_resolve_system; then break; fi
         p5_log 'System folder not accepted. Choose another folder; Cancel returns to the menu.'
     done
-    printf '\nSupported: iPhone5,3 / iOS 7.1.2 (11D257).\nSelect iOS 7.x IPSW\n' >&2
+    printf '\nDevices: iPhone5,3/N48 and iPhone5,4/N49. Select an iOS 7.x IPSW with matching SHSH. A PMGR layout without a unique verified signature is rejected.\n' >&2
     ex_pick 'Select iOS 7.x IPSW' ipsw "$IPSW" || return $?
     IPSW=$REPLY
     printf '\nSelect SHSH matching the connected device ECID and selected IPSW.\nSelect iOS 7.x SHSH\n' >&2
     ex_pick 'Select iOS 7.x SHSH' shsh "$SHSH" || return $?
     SHSH=$REPLY
+    if [ -z "$KEYS" ]; then
+        printf '\nOptional local firmware-key JSON matching iPhone5,3 and the selected iOS build (press Enter to fetch online): ' >&2
+        IFS= read -r KEYS || return 130
+        case "$KEYS" in '~/'*) KEYS="$HOME/${KEYS#\~/}" ;; esac
+        [ -z "$KEYS" ] || [ -f "$KEYS" ] || { p5_fail 'Firmware-key JSON file not found'; return 2; }
+    fi
 }

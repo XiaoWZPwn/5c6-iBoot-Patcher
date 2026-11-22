@@ -21,11 +21,12 @@ if p5_check_pwn_result "$(printf '%s' "$pwned_ibss"|jq '.NONC="fffffffffffffffff
     p5_fail 'Changed nonce accepted after exploit'; exit 1
 fi
 
-handoff=no
+p5_temp
+printf 'selected-pwned-ibss' > "$P5_TMP/selected-ibss.dfu"
 p5_recovery_fields() {
-    if [ "$handoff" = no ]; then printf '%s\n' "$rom_dfu"; else printf '%s\n' "$pwned_ibss"; fi
+    if [ ! -f "$P5_TMP/exploit-ran" ]; then printf '%s\n' "$rom_dfu"; else printf '%s\n' "$pwned_ibss"; fi
 }
-p5_run_live() { handoff=yes; }
-p5_prepare_ibss unused 3928855993768 N48AP unused.dfu > /dev/null
-[ "$handoff" = yes ] || { p5_fail 'ipwnder32 was not run for ROM DFU'; exit 1; }
+p5_run_live() { printf yes > "$P5_TMP/exploit-ran"; }
+p5_prepare_ibss unused 3928855993768 N48AP "$P5_TMP/selected-ibss.dfu" > /dev/null
+[ -f "$P5_TMP/exploit-ran" ] || { p5_fail 'iPwnder was not run for ROM DFU'; exit 1; }
 p5_log 'pwn stage checks passed: PWND, IBFL handoff, ECID and nonce binding'

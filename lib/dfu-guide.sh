@@ -6,7 +6,10 @@ patcher_dfu_ready() {
     [ "$(printf '%s' "$fields"|jq -r '.MODE//""')" = DFU ] || return 1
     local actual
     actual=$(printf '%s' "$fields"|jq -er .ECID) || return 2
-    p5_check_dfu "$fields" "${GUIDE_ECID:-$actual}" N48AP || { p5_fail 'DFU device identity differs; connect the target iPhone5,3 only'; return 2; }
+    local model; model=$(printf '%s' "$fields"|jq -r '.PRODUCT//empty')
+    case "$model" in iPhone5,3|iPhone5,4) ;; *) p5_fail 'DFU guide supports only iPhone5,3/iPhone5,4'; return 2 ;; esac
+    [ -z "${GUIDE_MODEL:-}" ] || [ "$model" = "$GUIDE_MODEL" ] || { p5_fail 'DFU device model differs from the selected target'; return 2; }
+    p5_check_dfu "$fields" "${GUIDE_ECID:-$actual}" "$model" || { p5_fail 'DFU device identity differs; connect the selected iPhone 5c only'; return 2; }
     GUIDE_ECID=$((actual))
     return 0
 }
@@ -19,15 +22,23 @@ patcher_countdown() {
     printf '\n' >&2
 }
 patcher_dfu_guide() {
-    local operation=$1 fields mode='' seconds=10 answer status n
+    local operation=$1 fields mode='' seconds=10 answer status n model=${MODEL:-}
     GUIDE_ECID=${ECID:-}
     if [ -n "${WORK:-}" ] && [ -f "$WORK/config.json" ]; then
         GUIDE_ECID=$(jq -er .ecid "$WORK/config.json") || return $?
+        model=$(jq -r '.model//"iPhone5,3"' "$WORK/config.json")
     fi
+    if [ -z "$model" ]; then
+        fields=$(p5_recovery_fields "$P5_TOOLS" 2>/dev/null) || fields='{}'
+        model=$(printf '%s' "$fields"|jq -r '.PRODUCT//empty')
+    fi
+    model=${model:-iPhone5,3}
+    case "$model" in iPhone5,3|iPhone5,4) ;; *) p5_fail "Unsupported DFU target: $model"; return 2 ;; esac
+    GUIDE_MODEL=$model
     if [ "$operation" = finish ]; then
         local probe
         if probe=$(p5_native restored-identity --protocol 13 2>/dev/null); then
-            [ "$(printf '%s' "$probe"|jq -r .model)" = iPhone5,3 ] || return 2
+            [ "$(printf '%s' "$probe"|jq -r .model)" = "$model" ] || return 2
             local ram_ecid
             ram_ecid=$(printf '%s' "$probe"|jq -er .ecid) || return $?
             [ -z "$GUIDE_ECID" ] || [ "$((GUIDE_ECID))" = "$((ram_ecid))" ] || return 2
@@ -60,7 +71,7 @@ patcher_dfu_guide() {
             status=0
             patcher_dfu_ready || status=$?
             case "$status" in
-                0) printf 'DFU detected. Release HOME.\n' >&2; ECID=$GUIDE_ECID; MODEL=iPhone5,3; return 0 ;;
+                0) printf 'DFU detected. Release HOME.\n' >&2; ECID=$GUIDE_ECID; MODEL=$GUIDE_MODEL; ex_set_target; return 0 ;;
                 2) return 2 ;;
             esac
             sleep 1

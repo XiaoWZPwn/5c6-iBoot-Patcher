@@ -4,6 +4,10 @@ set -euo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 source "$ROOT/lib/exploit.sh"
 ex_verify
+bash "$ROOT/tools/check-models.sh"
+bash "$ROOT/tools/check-builds.sh"
+bash "$ROOT/tools/check-pmgr.sh"
+bash "$ROOT/tools/check-package-models.sh"
 system='{"first":6,"last":292686,"guid":"FDFB6C23-1F0D-4AB0-A01F-FFDC7C199D61","hfs":true,"flags":"0000000000000000"}'
 data='{"first":292687,"last":3870725,"guid":"7A186453-BDFE-4B4E-A8E5-D704FE9D23E9","hfs":true,"flags":"0001000000000000"}'
 table=$'Logical sector size: 4096 bytes\nFirst usable sector is 6, last usable sector is 3870725\n 1 6 292686 System\n 2 292687 3870725 Data'
@@ -19,9 +23,10 @@ if ex_geometry "$table" "$system" "$data" "$p3" "$bad" >/dev/null 2>&1; then p5_
 if ex_geometry "${table/4096/512}" "$system" "$data" "$p3" "$p4" >/dev/null 2>&1; then p5_fail 'Unexpected sector size accepted'; exit 2; fi
 if [ "$#" -gt 0 ]; then
     out=$(p5_abs "$1")
-    p5_plist "$out/Restore.plist" | jq -e '.Project5CNOROnly==true and .Project5CUntethered.BaseBuild=="11D257"' >/dev/null
+    p5_plist "$out/Restore.plist" | jq -e '.Project5CNOROnly==true and (.Project5CUntethered.BaseBuild|IN("11A470a","11A501","11B511","11B554a","11B601","11B651","11D167","11D201","11D257"))' >/dev/null
+    board=$(p5_plist "$out/Restore.plist" | jq -r '.DeviceMap[0].BoardConfig|ascii_downcase|.[0:3]')
     p5_temp
-    for name in options.plist options.n48.plist; do
+    for name in options.plist "options.$board.plist"; do
         p5_hfs_run 30 "$P5_TOOLS" "$out/RestoreRamDisk.hfs" extract "usr/local/share/restore/$name" "$P5_TMP/$name"
         p5_plist "$P5_TMP/$name"|jq -e '.FlashNOR==true and .UpdateBaseband==false and .SystemImage==false and .CreateFilesystemPartitions==false and .FormatForLwVM==false' >/dev/null
     done

@@ -133,6 +133,12 @@ p5_target() {
         iPhone5,4|N49AP|n49ap) printf '{"ProductType":"iPhone5,4","HardwareModel":"N49AP","board_id":14}\n' ;;
         *) p5_fail "Unsupported target: $1"; return 2 ;; esac
 }
+p5_ios7_build_supported() {
+    case "$1/$2" in
+        7.0.1/11A470a|7.0.2/11A501|7.0.3/11B511|7.0.4/11B554a|7.0.5/11B601|7.0.6/11B651|7.1/11D167|7.1.1/11D201|7.1.2/11D257) return 0 ;;
+        *) return 1 ;;
+    esac
+}
 p5_components() {
     p5_target "$1" | jq '.HardwareModel|ascii_downcase as $board|$board[0:3] as $short|{
       ibss:("Firmware/dfu/iBSS."+$board+".RELEASE.dfu"),ibec:("Firmware/dfu/iBEC."+$board+".RELEASE.dfu"),

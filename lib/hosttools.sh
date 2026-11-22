@@ -24,6 +24,9 @@ p5_dfu_stage() {
     if printf '%s' "$1"|jq -e '.IBFL=="0x1b" and .SRTG=="N/A" and .SRNM=="N/A"' >/dev/null; then printf 'pwned-ibss';
     elif printf '%s' "$1"|jq -e 'has("PWND") or any(.[];contains("PWND:"))' >/dev/null; then printf 'pwned-dfu'; else printf 'rom-dfu'; fi
 }
+p5_exploit_binary() {
+    if [ "$(uname -s)" = Darwin ]; then printf 'ipwnder\n'; else printf 'a6meowing\n'; fi
+}
 p5_check_pwn_result() {
     local fields=$1 ecid=$2 target=$3 nonce=$4 stage
     p5_check_dfu "$fields" "$ecid" "$target" || { p5_fail 'Exploit returned a different device or left DFU'; return 2; }
@@ -33,7 +36,7 @@ p5_check_pwn_result() {
     printf '%s\n' "$stage"
 }
 p5_prepare_ibss() {
-    local bins="$P5_ROOT/bin/macos" ecid=$2 target=$3 ibss=$4 fields stage nonce status n
+    local bins="$P5_ROOT/bin/macos" ecid=$2 target=$3 ibss=$4 fields stage nonce status n exploit exploit_dir board
     fields=$(p5_recovery_fields "$bins") || return $?
     p5_check_dfu "$fields" "$ecid" "$target" || { p5_fail 'Enter matching physical DFU'; return 2; }
     stage=$(p5_dfu_stage "$fields")
@@ -43,16 +46,34 @@ p5_prepare_ibss() {
     fi
     nonce=$(printf '%s' "$fields"|jq -er .NONC) || return $?
     if [ "$stage" = rom-dfu ]; then
-        [ "$(uname -m)" = x86_64 ] || { p5_fail 'Automatic checkm8 currently requires Intel macOS; preload matching pwned iBSS on other hosts'; return 2; }
-        p5_run_live 180 "$bins" checkm8 x86_64/ipwnder32 -p --noibss || return $?
+        exploit=$(p5_exploit_binary) || return $?
+        if [ "$exploit" = ipwnder ]; then
+            p5_temp || return $?
+            exploit_dir=$(mktemp -d "$P5_TMP/ipwnder.XXXXXX") || return $?
+            board=$(p5_target "$target"|jq -r '.HardwareModel|ascii_downcase|.[0:3]') || return $?
+            mkdir -p "$exploit_dir/image3" || return $?
+            cp -- "$ibss" "$exploit_dir/image3/ibss.$board" || return $?
+            p5_log "Use selected iBSS for iPwnder handoff (SHA-256: $(p5_sha "$ibss"))"
+        fi
+        if [ "$exploit" = ipwnder ] && [ "$(uname -m)" != arm64 ]; then
+            (cd -- "$exploit_dir" && p5_run_live 180 "$bins" checkm8 ipwnder -e) || return $?
+        elif [ "$exploit" = ipwnder ]; then
+            (cd -- "$exploit_dir" && p5_run_live 180 "$bins" checkm8 ipwnder -pv) || return $?
+        else
+            p5_run_live 180 "$bins" checkm8 a6meowing || return $?
+        fi
         fields=$(p5_recovery_fields "$bins") || return $?
-        stage=$(p5_check_pwn_result "$fields" "$ecid" "$target" "$nonce") || return $?
+        stage=$(p5_dfu_stage "$fields") || return $?
+        p5_check_dfu "$fields" "$ecid" "$target" || return $?
         if [ "$stage" = pwned-ibss ]; then
-            p5_log 'iPwnder32 completed the pwned-iBSS handoff directly; keeping this stage for iBEC'
+            [ "$(printf '%s' "$fields"|jq -r '.NONC//empty')" = "$nonce" ] || { p5_fail 'iPwnder iBSS nonce changed'; return 2; }
+            p5_log 'iPwnder booted the selected iBSS; DFU identity and nonce verified'
             return 0
         fi
+        [ "$stage" = pwned-dfu ] || { p5_fail 'A6 exploit did not reach a pwned state'; return 2; }
+        [ "$(printf '%s' "$fields"|jq -r '.NONC//empty')" = "$nonce" ] || { p5_fail 'Nonce changed after checkm8'; return 2; }
     fi
-    if printf '%s' "$fields"|jq -e '(.PWND//"")|ascii_downcase|contains("ipwnder")' >/dev/null; then
+    if [ "$(p5_exploit_binary)" = ipwnder ] || printf '%s' "$fields"|jq -e '(.PWND//"")|ascii_downcase|contains("ipwnder")' >/dev/null; then
         status=0
         p5_run_timeout 60 "$bins" a6-handoff ipwnder-ibss "$bins/lib/libirecovery-1.0.5.dylib" "$ecid" "$(p5_target "$target"|jq -r .board_id)" "$ibss" >&2 || status=$?
         [ "$status" = 0 ] || p5_log "iPwnder returned $status; checking actual handoff"

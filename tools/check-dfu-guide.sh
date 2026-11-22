@@ -15,7 +15,7 @@ if [ "${1:-}" = --interactive ]; then
     [ "$checks" = 2 ]
     exit
 fi
-probe='{"MODE":"DFU","ECID":"3928855993768","CPID":"0x8950","BDID":"0xa"}'
+probe='{"MODE":"DFU","ECID":"3928855993768","CPID":"0x8950","BDID":"0xa","PRODUCT":"iPhone5,3"}'
 p5_recovery_fields() { printf '%s\n' "$probe"; }
 patcher_dfu_guide nor
 probe=$(printf '%s' "$probe"|jq '.ECID="123"')

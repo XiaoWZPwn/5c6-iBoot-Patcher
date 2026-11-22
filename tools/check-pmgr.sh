@@ -11,4 +11,11 @@ cmp -l "$input" "$P5_TMP/patched" > "$P5_TMP/diff" || [ "$?" = 1 ]
 awk 'BEGIN {ok=1} {if ($1!=133465 && $1!=133477 && $1!=133478 && $1!=133479 && $1!=133480) ok=0; n++} END {exit !(ok && n==5)}' "$P5_TMP/diff"
 if p5_pmgr_iboot_check "$input" >/dev/null 2>&1; then p5_fail 'Legacy PMGR writer accepted'; exit 1; fi
 if p5_pmgr_iboot_patch "$P5_TMP/patched" "$P5_TMP/second" >/dev/null 2>&1; then p5_fail 'Unexpected writer layout accepted'; exit 1; fi
-p5_log 'Normal iBoot PMGR checks passed: dense u32 store, no reserved-word overwrite, other bytes preserved'
+printf 'relocated iBoot prefix\n' > "$P5_TMP/relocated"
+cat "$input" >> "$P5_TMP/relocated"
+p5_pmgr_iboot_patch "$P5_TMP/relocated" "$P5_TMP/relocated-patched"
+p5_pmgr_iboot_check "$P5_TMP/relocated-patched"
+cmp -n 25 "$P5_TMP/relocated" "$P5_TMP/relocated-patched"
+cat "$input" "$input" > "$P5_TMP/ambiguous"
+if p5_pmgr_iboot_patch "$P5_TMP/ambiguous" "$P5_TMP/ambiguous-patched" >/dev/null 2>&1; then p5_fail 'Ambiguous PMGR writer accepted'; exit 1; fi
+p5_log 'Normal iBoot PMGR checks passed: unique local signature discovery, relocated writer, dense u32 store and untouched prefix'

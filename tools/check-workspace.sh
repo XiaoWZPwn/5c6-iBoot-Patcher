@@ -8,6 +8,7 @@ fixture=$(p5_abs "$fixture")
 trap 'rm -rf -- "$fixture"' EXIT
 ECID=3928855993768
 MODEL=iPhone5,3
+ex_set_target
 version="$fixture/project with spaces/runtime/firmware/6.1.4"
 mkdir -p "$version/session"
 for key in kernel devicetree ibss ibec; do printf '%s component\n' "$key" > "$version/session/$key"; done
@@ -33,4 +34,12 @@ mkdir -p "$fixture/project with spaces/runtime/firmware/other/session"
 cp "$version/session/"* "$fixture/project with spaces/runtime/firmware/other/session/"
 SYSTEM="$fixture/project with spaces"
 if ex_resolve_system > "$fixture/multiple.log" 2>&1; then p5_fail 'Ambiguous workspaces accepted'; exit 1; fi
-p5_log 'Workspace checks passed: no result.json, component integrity, import, directory levels and ambiguity'
+jq '.target="N49AP"' "$version/session/restore.json" > "$version/session/restore.json.tmp"
+mv "$version/session/restore.json.tmp" "$version/session/restore.json"
+SYSTEM=$version MODEL=iPhone5,4
+ex_set_target
+ex_system_check
+MODEL=iPhone5,3
+ex_set_target
+if ex_system_check >/dev/null 2>&1; then p5_fail 'N49 generated system accepted for N48'; exit 1; fi
+p5_log 'Workspace checks passed: N48/N49 target binding, component integrity, import, directory levels and ambiguity'
