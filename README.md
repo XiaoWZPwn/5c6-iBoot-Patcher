@@ -138,3 +138,6 @@ The dependency decision test requires existing Intel Homebrew and simulates pack
 - commit 4 Modify the readme
 - commit 5 Fixed the issues existing in iPwnder32
 - commit 6 Fix the PMGR frequency-state handoff and SSH ramdisk HFS mounting
+- commit 7 Update iOS 7 boot fixes and 11A470a SSH ramdisk
+- commit 8 Add dependency setup and N49 SSH ramdisk support
+- commit 9 Modify the readme
