@@ -1,0 +1,13 @@
+{
+  "model": "iPhone5,4",
+  "build": "11A470a",
+  "source": "https://github.com/LukeZGD/Legacy-iOS-Kit-Keys/blob/033cbc09511de587e1ea4255e26662be543cbb51/iPhone5%2C4/11A470a/index.html",
+  "firmware_url": "https://secure-appldnld.apple.com/iOS7/031-0292.20130914.rHLcE/iPhone5,4_7.0.1_11A470a_Restore.ipsw",
+  "components": {
+    "iBSS": {"filename":"iBSS.n49ap.RELEASE.dfu","iv":"1b4d4512b522a9e0dfe76a55368ce0aa","key":"29a6922e6af41e6849fe13849db464a7b9d7677bf67b6c7f7a11dad88651f345"},
+    "iBEC": {"filename":"iBEC.n49ap.RELEASE.dfu","iv":"2d8e6eb5e5fc56c9e27af63df40d2415","key":"95a2cf206872f5e1c6c182a66f11e65036d4cb2c6258345014f7f30a513d9c11"},
+    "DeviceTree": {"filename":"DeviceTree.n49ap.img3","iv":"b26b5ac36e8704195a269a21d056a4e3","key":"06ef468743a26cc510400fc9c3b0323aa7af9cecd230d269fa8172af4364763c"},
+    "Kernelcache": {"filename":"kernelcache.release.n49","iv":"b833f84d29f0932a4e0ac8990ced0a87","key":"6fe1e716b25a0273a283689dab65307ad8fcfc88322d6e48a5fcdae2510542af"},
+    "RestoreRamdisk": {"filename":"048-8814-006.dmg","iv":"b98dde9b18bbce806d3195c83602c745","key":"f7dd03958ad7524fd8d7929c465e954515d19e8c0f39903780fe2c44a4a521d7"}
+  }
+}

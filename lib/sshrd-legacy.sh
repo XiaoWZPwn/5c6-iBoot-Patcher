@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Prepare N48/11A470a raw cache using the Legacy iOS Kit SSH payloads.
+# Prepare N48/N49 11A470a raw caches using the Legacy iOS Kit SSH payloads.
 p5_sshrd_legacy_prepare() (
     set -euo pipefail
     local source=$1 out=$2 model=$3 build=$4 legacy keys name file iv key status
-    [ "$model/$build" = iPhone5,3/11A470a ] || { p5_fail 'Raw Legacy cache preparation supports N48/11A470a; import prepared components for other targets'; return 2; }
+    case "$model/$build" in
+        iPhone5,3/11A470a) keys="$P5_ROOT/resources/sshrd-keys/sshrd-11A470a-keys.json" ;;
+        iPhone5,4/11A470a) keys="$P5_ROOT/resources/sshrd-keys/sshrd-n49-11A470a-keys.json" ;;
+        *) p5_fail 'Raw Legacy cache preparation supports only N48/N49 11A470a'; return 2 ;;
+    esac
     legacy=${source%/saved/*}
-    keys="$P5_ROOT/resources/sshrd-11A470a-keys.json"
+    jq -e --arg model "$model" --arg build "$build" '.model==$model and .build==$build' "$keys" >/dev/null || { p5_fail 'Raw SSH ramdisk key profile target/build differs'; return 2; }
     for file in sbplist.tar ssh.tar.gz; do
         [ -s "$legacy/resources/sshrd/$file" ] || { p5_fail "Missing Legacy iOS Kit SSH payload: $legacy/resources/sshrd/$file"; return 2; }
     done

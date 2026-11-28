@@ -19,8 +19,7 @@ walk "$ROOT/resources/profiles"
 walk "$ROOT/resources/kit/bin"
 walk "$ROOT/resources/kit/resources"
 walk "$ROOT/resources/kit/saved"
-hashes=$(printf '%s' "$hashes"|jq --arg sha "$(p5_sha "$ROOT/resources/sshrd-profile.json")" '.["resources/sshrd-profile.json"]=$sha')
-hashes=$(printf '%s' "$hashes"|jq --arg sha "$(p5_sha "$ROOT/resources/sshrd-11A470a-keys.json")" '.["resources/sshrd-11A470a-keys.json"]=$sha')
+walk "$ROOT/resources/sshrd-keys"
 walk "$ROOT/patches/untethered"
 walk "$ROOT/lib"
 walk "$ROOT/tools"

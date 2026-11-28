@@ -1,0 +1,11 @@
+{
+  "model": "iPhone5,4",
+  "build": "11A470a",
+  "files": {
+    "iBSS": "dbba202a00bb41def1002b8143741495d0fc3d4a6f71ef4a2faeef1f286cff7f",
+    "iBEC": "3c8739556dfaf2c80e95a9e1d89be652c8f406b3d57ad8ad00b17e99daf5d370",
+    "Ramdisk.dmg": "6ee620d046109c47d9a6a554eda673edb8290479fb1b1589496bab79ed379c10",
+    "DeviceTree.dec": "8cf5c8c309d7ab0c9d2210249e0328438ef3548cc0826721ba88150b0dc2b143",
+    "Kernelcache.dec": "91819176af966f39ba61e73e9a1894c945e8ab6f382776e148a0dffbfa76160f"
+  }
+}

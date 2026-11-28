@@ -14,7 +14,7 @@ p5_sshrd_verify() {
     p5_native tree-json "$dir/DeviceTree.dec" | jq -e --arg model "$(printf '%s\0' "$model"|od -An -v -tx1|tr -d '[:space:]')" '.properties|map({key:.name,value:.value})|from_entries|.model==$model' >/dev/null || { p5_fail 'SSH ramdisk DeviceTree identity differs'; return 2; }
 }
 p5_sshrd_ensure() (
-    local kit=$1 model=${2:-iPhone5,3} build=${3:-11A470a} dest source=${P5_SSHRD_DIR:-} url=${P5_SSHRD_URL:-} stage name legacy
+    local kit=$1 model=${2:-iPhone5,3} build=${3:-11A470a} dest source=${P5_SSHRD_DIR:-} url=${P5_SSHRD_URL:-} stage name legacy board
     [ "$build" = 11A470a ] || { p5_fail "SSH ramdisk requires 11A470a, got $build"; return 2; }
     dest="$kit/saved/$model/ramdisk_$build/saved"
     if [ -z "$source$url" ] && [ -d "$dest" ] && p5_sshrd_verify "$dest" "$model" "$build"; then return 0; fi
@@ -35,13 +35,14 @@ p5_sshrd_ensure() (
     fi
     if [ -n "$source" ]; then
         source=$(p5_abs "$source") || return $?
-        if [ -d "$source/saved" ]; then source="$source/saved"; fi
+        if [ -f "$source/saved/profile.json" ]; then source="$source/saved"; fi
     fi
     mkdir -p "${dest%/*}"
     stage=$(mktemp -d "${dest%/*}/.download.XXXXXX") || return $?
     trap 'rm -rf -- "$stage"' EXIT
     if [ -n "$source" ]; then
-        if [ ! -f "$source/iBSS" ] && [ -f "$source/iBSS.n48ap.RELEASE.dfu" ]; then
+        board=$(p5_target "$model" | jq -r '.HardwareModel|ascii_downcase') || return $?
+        if [ ! -f "$source/iBSS" ] && [ -f "$source/iBSS.$board.RELEASE.dfu" ]; then
             p5_sshrd_legacy_prepare "$source" "$stage" "$model" "$build" || return $?
             source=$stage
         fi

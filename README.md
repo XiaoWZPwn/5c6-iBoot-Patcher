@@ -30,45 +30,99 @@ Use ↑/↓ and Enter (or 1–4); Esc cancels.
 
 ## Dependencies and Limitations
 
-The normal N48/11D257 iBoot used as the Boot partition's `iBEC` writes
-`firmware-m-perf-states` using dense 32-bit cells for the iOS 6 PMGR consumer.
-The original 64-bit stride inserted zero periods and wrote beyond the iOS 6
-property. The fix preserves the firmware frequency calculations and voltage
-tables. Existing prepared bases are rejected until rebuilt; a matching
-tethered iBSS/iBEC alone does not update this separate untethered iBoot. Prepare
-into a fresh CLI `--work` directory, then install its Boot partition `iBEC` via
-the normal NOR/install workflow. Keep the old workspace for recovery. Verify
-CPU frequency after a cold boot under load; run `bash tools/check-pmgr.sh` for
-the offline PMGR check. Preparation decrypts iBoot from the selected IPSW;
-`resources/profiles/iBoot.n48.11D257.raw` is only an offline regression fixture.
-The PMGR writer is located by its complete instruction signature rather than a
-fixed file offset. A missing or ambiguous match stops preparation.
+### macOS dependencies
 
-Firmware-key retrieval tries AppleWiki first, then The iPhone Wiki. In the
-interactive prepare flow, enter a local key JSON path if both sites are
-unavailable. Its shape is `{"iBoot":{"iv":"<32 hex chars>","key":"<32 or 64 hex chars>"}}`;
-the values must match the selected ProductType and build.
+The launcher checks dependencies before entering the menu or starting an operation. It automatically installs missing Homebrew packages: `jq`, `libzip`, `curl`, `openssl@3`, `libxml2`, `zlib` and `libarchive`. If an installed package is missing a required file, setup attempts to reinstall it. Bash and standard macOS tools, including OpenSSL, zip/unzip, bsdtar, SSH/SCP, gzip and xxd, must also be available.
 
-All supported iOS 7.x signed NOR bases use the same **11A470a SSH ramdisk stack**, including its matching iBSS, for install, inspect and finish. The bundled N48 cache is in `resources/kit/saved/iPhone5,3/ramdisk_11A470a/saved`. Its iBSS retains encrypted DATA and a production KBAG for the iPwnder handoff; the ramdisk includes the executable `/usr/bin/umount_helper`. This exact stack completed payload installation, readback verification and reboot on iPhone5,3 with a 7.1.2/11D257 signed NOR base on 2026-11-22; the user also confirmed unplugged cold boot into iOS 6.1.4. The older 11D257 cache is retained but is no longer selected by the SSH ramdisk workflow.
+The bundled native tools require Intel libraries under `/usr/local`. If Intel Homebrew is missing, setup runs the official Homebrew installer. On Apple Silicon, it also installs Rosetta 2 when needed and uses Intel dependencies separately from ARM Homebrew. Installation requires Internet access and may request administrator credentials or confirmation. Setup checks that the native helper and NOR host can load; a failure stops the operation before device access.
 
-If the project cache is missing, the importer checks `~/Desktop/Legacy-iOS-Kit/saved/<model>/ramdisk_11A470a`. It accepts a prepared `saved/` directory with `profile.json`, or prepares the N48 raw cache using the public keys pinned in `resources/sshrd-11A470a-keys.json` and the Kit's SSH payloads. To import explicitly, run `bash tools/untethered.sh ramdisk --ramdisk-dir PATH`. Explicit imports are validated even if a project cache already exists. SSH ramdisk import, profile generation and boot accept only 11A470a; `--build` selects the SSH stack, not the signed NOR base.
+To check or install dependencies manually, run:
 
-There is no bundled N49 SSH ramdisk binary set. Supply five prepared N49/11A470a components with a matching per-device profile: `bash tools/profile-sshrd.sh iPhone5,4 11A470a COMPONENT_FOLDER > COMPONENT_FOLDER/profile.json`, then `bash tools/untethered.sh ramdisk --model iPhone5,4 --ramdisk-dir COMPONENT_FOLDER`. HTTPS archives must contain the five prepared files and `profile.json`. The importer validates the DeviceTree product identifier. Local SHA-256 profiles do not authenticate firmware provenance or prove that a selected build label matches the files; use independently obtained N49/11A470a components. N48 files are never automatically selected for N49.
+```bash
+bash tools/setup-dependencies.sh
+```
 
-Preparation recognizes the nine public iPhone 5c iOS 7 builds from 7.0.1/11A470a through 7.1.2/11D257 on either iPhone5,3/N48 or iPhone5,4/N49. It extracts and decrypts iBoot from the selected IPSW at run time, runs iBoot32Patcher on that local image, then discovers and patches the PMGR writer only when its complete known instruction sequence occurs exactly once. This removes reliance on static patch offsets, but does not invent a profile for other PMGR instruction sequences: a build whose writer differs or is ambiguous is rejected before package creation and still needs an independently verified pattern. The external generated system workspace must match the same device and contain iOS 6.1.4/10B350 boot components. SSH ramdisk selection is independent of the signed NOR base and always uses 11A470a for the target model. Automatic checkm8 is implemented only for Intel macOS; other hosts require a matching preloaded pwned iBSS. Full support for automatic bootstrapping on Apple Silicon is not claimed.
+For browser-downloaded copies, run `bash tools/prepare-macos.sh` first. It restores executable permissions, clears download quarantine attributes and runs dependency setup. **Full automatic bootstrapping on Apple Silicon remains unverified.** The tested automatic checkm8 path uses Intel macOS; other hosts may require a matching preloaded pwned iBSS.
 
-Requires macOS, Bash, jq, openssl, zip, curl, bsdtar, and the Homebrew dynamic libraries linked by the binaries. System dependencies are not installed automatically. Licenses are retained in bin/macos/licenses; upstream projects include Legacy iOS Kit, idevicerestore, and iPwnder32.
+### Firmware and device compatibility
 
-Write boot NOR disables system image transfer, baseband updates, and partition recreation. Install adjusts the end of the Data partition, reformats the dedicated exploit/Boot partitions, and writes payloads/NVRAM. Inspect checks the installation but also boots the ramdisk and mounts partitions. Do not use Install as a substitute for inspection.
+Preparation recognizes these signed NOR bases for iPhone5,3/N48 and iPhone5,4/N49:
 
-The `finish` inspection path mounts existing iOS 6 HFS volumes with
-`mount_hfs -j -o rdonly` to skip the SSH ramdisk's unavailable journal re-key
-check. A failed inspection stops before GPT or payload writes.
+| iOS | Build | iOS | Build | iOS | Build |
+| --- | --- | --- | --- | --- | --- |
+| 7.0.1 | 11A470a | 7.0.4 | 11B554a | 7.1 | 11D167 |
+| 7.0.2 | 11A501 | 7.0.5 | 11B601 | 7.1.1 | 11D201 |
+| 7.0.3 | 11B511 | 7.0.6 | 11B651 | 7.1.2 | 11D257 |
 
-This tool does not apply system kernel panic or rotation fixes; use the system tool to install the appropriate fixed version first. A kernel checksum mismatch stops the operation. Select the workspace corresponding to the version actually installed on the device.
+**Build recognition does not guarantee full compatibility.** Preparation decrypts iBoot from the selected IPSW, applies iBoot32Patcher and requires exactly one match for the verified PMGR instruction signature. A missing or ambiguous match stops package creation. The bundled `resources/profiles/iBoot.n48.11D257.raw` is an offline regression fixture; preparation uses the selected IPSW.
 
-`bash tools/untethered.sh verify` validates the distributed resources; `bash tools/check.sh`, `bash tools/check-builds.sh`, `bash tools/check-models.sh`, `bash tools/check-package-models.sh`, and `bash tools/check-sshrd.sh PATH` run offline checks.
-The migrated N48/11A470a SSH stack passed physical-device installation and user-confirmed unplugged cold boot with the N48/11D257 signed base in the Internal-Fix workspace. Other signed NOR builds and N49 have not been verified on hardware in this session; build mapping checks alone do not establish full firmware compatibility.
+The external system workspace must match the target model and the installed iOS 6.1.4/10B350 boot components. This tool does not apply system kernel panic or rotation fixes; install the appropriate fixed system version beforehand. A component checksum mismatch stops the operation.
+
+Firmware-key retrieval tries AppleWiki, The iPhone Wiki and then the pinned Legacy iOS Kit key archive. If these sources are unavailable, supply a local `--keys` JSON or select it in the interactive preparation flow:
+
+```json
+{"iBoot":{"iv":"<32 hex chars>","key":"<32 or 64 hex chars>"}}
+```
+
+The keys must match the selected ProductType and build.
+
+### PMGR fix and existing workspaces
+
+The N48/11D257 iBoot installed as the Boot partition's `iBEC` includes the dense 32-bit `firmware-m-perf-states` fix required by iOS 6. The original 64-bit stride inserted zero periods and wrote beyond the property. The patch preserves frequency calculations and voltage tables and locates the writer by its complete instruction signature.
+
+Prepared bases without this fix are rejected. Rebuild into a fresh `--work` directory, then complete the NOR/install workflow to replace the Boot partition's `iBEC`. Updating tethered iBSS/iBEC alone does not replace this separate untethered iBoot. Keep the previous workspace for recovery and verify CPU frequency under load after a cold boot.
+
+### SSH ramdisk: 11A470a for both models
+
+Install, inspect and finish always use **11A470a SSH components for the target model**, independently of the selected signed NOR base. Both N48 and N49 caches are bundled at:
+
+```text
+resources/kit/saved/<model>/ramdisk_11A470a/saved/
+```
+
+Each cache contains `iBSS`, `iBEC`, `Ramdisk.dmg`, `DeviceTree.dec`, `Kernelcache.dec` and `profile.json`. The iBSS preserves encrypted DATA and a production KBAG for the iPwnder handoff; the ramdisk includes executable `/usr/bin/umount_helper`. The importer checks component hashes and the DeviceTree model. N48 components are never automatically selected for N49.
+
+If a bundled cache is missing, the importer checks `~/Desktop/Legacy-iOS-Kit/saved/<model>/ramdisk_11A470a`. It can import prepared components with a profile or rebuild raw Kit components using the model-specific keys in `resources/sshrd-keys/` and the Kit's SSH payloads. Explicit imports are validated even when a cache already exists. Import, profile generation and boot accept only 11A470a; `--build` controls the SSH stack.
+
+The bundled N49 cache was prepared without a device using Legacy iOS Kit v26.11.86 (`7b7b6c2`), Apple's iPhone5,4 7.0.1 firmware and the pinned Kit key archive. To reproduce it on macOS:
+
+```bash
+bash ~/Desktop/Legacy-iOS-Kit/restore.sh \
+  --no-device --device=iPhone5,4 --sshrd --build-id=11A470a \
+  --bootargs='rd=md0 -v amfi=0xff amfi_get_out_of_my_way=1 cs_enforcement_disable=1 pio-error=0'
+
+# Run from this project's root to apply the iBSS and umount_helper fixes.
+bash tools/untethered.sh ramdisk --model iPhone5,4 \
+  --ramdisk-dir ~/Desktop/Legacy-iOS-Kit/saved/iPhone5,4/ramdisk_11A470a
+```
+
+These preparation commands require no connected device, ECID or SHSH. For externally prepared components, generate a profile with `bash tools/profile-sshrd.sh iPhone5,4 11A470a COMPONENT_FOLDER > COMPONENT_FOLDER/profile.json`. HTTPS archives must include the five components and `profile.json`. A local hash profile records integrity; it does not authenticate firmware provenance or establish that the build label matches the files.
+
+### Device writes and verification status
+
+| Operation | Device changes |
+| --- | --- |
+| Write boot NOR | Writes boot NOR; disables system image transfer, baseband updates and partition recreation. |
+| Install | Adjusts the end of Data, reformats the dedicated exploit/Boot partitions and writes payloads and NVRAM. |
+| Inspect | Boots the SSH ramdisk and mounts partitions to check the installed state. |
+| Finish | Installs payloads, verifies the installation, sets boot variables and reboots. |
+
+Use Inspect to check an existing installation. The inspection path mounts iOS 6 HFS volumes with `mount_hfs -j -o rdonly` to avoid the ramdisk's unavailable journal re-key check; a failed preflight inspection stops installation before GPT or payload writes.
+
+**Hardware verified:** iPhone5,3 with a 7.1.2/11D257 signed NOR base and the N48/11A470a SSH stack completed installation, readback verification and reboot in the Internal-Fix workspace on 2026-11-22. The user confirmed unplugged cold boot into iOS 6.1.4. **N49 and other signed NOR bases have only offline checks in this project; N49 boot, SSH access, installation and cold boot remain untested on hardware.**
+
+Run the following from the project root to verify resources and the main offline checks:
+
+```bash
+bash tools/untethered.sh verify
+bash tools/check.sh
+bash tools/check-dependencies.sh
+bash tools/check-sshrd.sh \
+  resources/kit/saved/iPhone5,3/ramdisk_11A470a/saved \
+  resources/kit/saved/iPhone5,4/ramdisk_11A470a/saved
+```
+
+The dependency decision test requires existing Intel Homebrew and simulates package installation. Offline checks do not establish device boot or cold-boot compatibility. Bundled tool licenses are in `bin/macos/licenses`; upstream projects include Legacy iOS Kit, idevicerestore and iPwnder32.
 
 ## Credits
 

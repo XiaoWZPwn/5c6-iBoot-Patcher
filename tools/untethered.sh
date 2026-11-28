@@ -32,7 +32,7 @@ nor writes signed boot NOR only. Enter pwned-iBSS again before install.
 install writes tail partitions and startup payloads; reboot sets NVRAM last and calls reboot_bak.
 inspect boots SSH RAM and reads installed state. No --execute means preview, no USB access.
 Recognized IPSW builds: 11A470a, 11A501, 11B511, 11B554a, 11B601, 11B651, 11D167, 11D201, 11D257. iBoot is extracted and decrypted locally; preparation requires the local PMGR writer to match one unique verified signature.
-N49 SSH ramdisk files must be supplied with a matching per-device profile; N48 files are never reused for N49.
+N48 and N49 11A470a SSH ramdisk files are bundled with per-device profiles; N48 files are never reused for N49.
 USAGE
 }
 while [ "$#" -gt 0 ]; do
@@ -44,6 +44,7 @@ done
 [ "$SSHRD_BUILD" = 11A470a ] || { p5_fail 'SSH ramdisk supports only --build 11A470a'; exit 2; }
 case "$COMMAND" in help|--help|-h) usage; exit ;; menu|prepare|nor|install|inspect|reboot|finish|verify|ramdisk) ;; *) usage; exit 2 ;; esac
 [ "$(uname -s)" = Darwin ] || { p5_fail 'This bundled release requires macOS'; exit 2; }
+bash "$ROOT/tools/setup-dependencies.sh"
 patcher_log_context
 ex_verify
 if [ "$COMMAND" = verify ]; then p5_log 'Resource checksums passed'; exit; fi

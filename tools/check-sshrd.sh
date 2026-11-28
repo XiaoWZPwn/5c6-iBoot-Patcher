@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 source "$ROOT/lib/untethered-common.sh"
 source "$ROOT/lib/sshrd.sh"
-[ "$#" = 1 ] || { printf 'Usage: bash tools/check-sshrd.sh VERIFIED_COMPONENT_FOLDER\n' >&2; exit 2; }
+[ "$#" -ge 1 ] && [ "$#" -le 2 ] || { printf 'Usage: bash tools/check-sshrd.sh N48_COMPONENT_FOLDER [N49_COMPONENT_FOLDER]\n' >&2; exit 2; }
 source_dir=$(p5_abs "$1")
 p5_sshrd_verify "$source_dir"
 generated_profile=$(bash "$ROOT/tools/profile-sshrd.sh" iPhone5,3 11A470a "$source_dir")
@@ -40,6 +40,19 @@ unset P5_SSHRD_DIR
 P5_SSHRD_URL=https://example.invalid/ramdisk.tar.gz p5_sshrd_ensure "$test_root/download"
 p5_sshrd_verify "$test_root/download/saved/iPhone5,3/ramdisk_11A470a/saved"
 if P5_SSHRD_URL=http://example.invalid/ramdisk.tar.gz p5_sshrd_ensure "$test_root/insecure" >/dev/null 2>&1; then exit 2; fi
+
+# Verify the real bundled N49 stack before substituting fixture tree data below.
+if [ "$#" = 2 ]; then
+    real_n49=$(p5_abs "$2")
+    p5_sshrd_verify "$real_n49" iPhone5,4 11A470a
+    generated_n49=$(bash "$ROOT/tools/profile-sshrd.sh" iPhone5,4 11A470a "$real_n49")
+    jq -e --slurpfile expected "$real_n49/profile.json" '.files==$expected[0].files' <<<"$generated_n49" >/dev/null
+    P5_SSHRD_DIR=$real_n49 p5_sshrd_ensure "$test_root/real-n49" iPhone5,4 11A470a
+    p5_sshrd_verify "$test_root/real-n49/saved/iPhone5,4/ramdisk_11A470a/saved" iPhone5,4 11A470a
+    if p5_sshrd_verify "$real_n49" iPhone5,3 11A470a >/dev/null 2>&1; then exit 2; fi
+    if p5_sshrd_verify "$source_dir" iPhone5,4 11A470a >/dev/null 2>&1; then exit 2; fi
+    p5_log 'Real N49 cache checks passed: profile, DeviceTree identity, import and cross-model rejection'
+fi
 
 # Exercise the N49 path using fixture bytes and a profile with exact hashes.
 # The native tree parser is stubbed only to represent the target DeviceTree.

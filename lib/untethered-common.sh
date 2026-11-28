@@ -9,10 +9,11 @@ if [ "$(uname -s)" = Darwin ]; then P5_TOOLS="$P5_ROOT/bin/macos"; else P5_TOOLS
 P5_NATIVE=${P5_NATIVE:-"$P5_TOOLS/p5-native-untethered"}
 p5_fail() { printf '[FAIL] %s\n' "$*" >&2; return 2; }
 p5_log() { printf '[%s] [%s] %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "${P5_LOG_LEVEL:-STEP}" "$*" >&2; }
-p5_native() {
+p5_native() (
     [ -x "$P5_NATIVE" ] || { p5_fail "Missing bundled Untethered native helper: $P5_NATIVE"; return 2; }
+    p5_tool_env "$P5_TOOLS"
     "$P5_NATIVE" "$@"
-}
+)
 p5_sha() { openssl dgst -sha256 -r "$1" | awk '{print $1}'; }
 p5_size() { wc -c < "$1" | tr -d '[:space:]'; }
 p5_receipt() { jq -n --arg sha "$(p5_sha "$1")" --argjson size "$(p5_size "$1")" '{size:$size,sha256:$sha}'; }
@@ -79,7 +80,13 @@ p5_required() { local key; for key in "$@"; do [ -n "$(p5_get "$key")" ] || { p5
 p5_tool_env() {
     local directory=$1
     if [ -d "$directory/lib" ]; then
-        if [ "$(uname -s)" = Darwin ]; then export DYLD_LIBRARY_PATH="$directory/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}";
+        if [ "$(uname -s)" = Darwin ]; then
+            local formula libraries="$directory/lib" prefix
+            for formula in libzip curl openssl@3 libxml2 zlib libarchive; do
+                prefix="/usr/local/opt/$formula/lib"
+                [ ! -d "$prefix" ] || libraries="$libraries:$prefix"
+            done
+            export DYLD_LIBRARY_PATH="$libraries${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}";
         else export LD_LIBRARY_PATH="$directory/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
     fi
 }
@@ -98,13 +105,14 @@ p5_run() {
     local bins=$1; shift
     (p5_tool_env "$bins"; if [ -x "$bins/$1" ]; then local exe="$bins/$1"; shift; "$exe" "$@"; else "$@"; fi)
 }
-p5_run_timeout() {
+p5_run_timeout() (
     local seconds=$1 bins=$2 exe=$3; shift 3
     [ ! -x "$bins/$exe" ] || exe="$bins/$exe"
-    local variable=LD_LIBRARY_PATH library="$bins/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-    if [ "$(uname -s)" = Darwin ]; then variable=DYLD_LIBRARY_PATH; library="$bins/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"; fi
+    p5_tool_env "$bins"
+    local variable=LD_LIBRARY_PATH library=${LD_LIBRARY_PATH:-}
+    if [ "$(uname -s)" = Darwin ]; then variable=DYLD_LIBRARY_PATH; library=${DYLD_LIBRARY_PATH:-}; fi
     p5_native run-timeout "$seconds" env "$variable=$library" "$exe" "$@"
-}
+)
 p5_run_live() {
     local seconds=$1 bins=$2 label=$3 exe=$4; shift 4
     [ ! -x "$bins/$exe" ] || exe="$bins/$exe"

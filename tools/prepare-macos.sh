@@ -11,6 +11,7 @@ executables=(
     "$ROOT/tools/untethered.sh"
     "$ROOT/tools/seal.sh"
     "$ROOT/tools/prepare-macos.sh"
+    "$ROOT/tools/setup-dependencies.sh"
     "$ROOT"/bin/macos/*
     "$ROOT"/bin/macos/x86_64/*
     "$ROOT"/resources/kit/bin/macos/*
@@ -28,3 +29,4 @@ if xattr -lr "$ROOT" | grep -Fq 'com.apple.quarantine'; then
 fi
 
 printf '[OK] Startup and bundled tools are executable; quarantine attributes cleared.\n'
+bash "$ROOT/tools/setup-dependencies.sh"
